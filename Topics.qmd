@@ -38,8 +38,22 @@ The current analysis aims to investigate the syntactic prediction brought by par
 
 ## Methods
 
-The first section of the study utilized the open-access Miami Bilingual Corpus (Deuchar et al. 2014). This data was compiled from conversational recordings of 84 participants living in Miami, Florida, which was then automatically glossed for part of speech and language. The speakers themselves are anonymous, with speech from non-consenting participants being redacted from the corpus. 
+The study utilized the open-access Miami Bilingual Corpus (Deuchar et al. 2014). This data was compiled from conversational recordings of 84 participants living in Miami, Florida, which was then automatically glossed for part of speech and language. The speakers themselves are anonymous, with speech from non-consenting participants being redacted from the corpus. The other data source is prior human subject research data gathering from an eye-tracking task conducted by Michelle Bruni, Megan Zirnstein, & Paola E. Dussias in affiliation with the University of California, Riverside and Pennsylvania State University. All data analysis was conducted in R, utilizing the tidyverse, brms, and lmr4 packages. The code is held in an open GitHub repository.
+
+2.1 Experimental Design
+
+The intended use of the eye-tracking data was to investigate whether an orthographic preview benefits code-switchers’ language production and how it is impacted by gender markers. 
+
+2.2 Corpus
+
+The corpus data was exported as a zip containing .tsv files. Each file contains 13 variables, 5 of which are entirely NA values. This was due to the intended software for language analysis by the authors of the corpus being CLAN, which integrated tiers that did not carry over to other formats. The corpus further provides an additional participant background and language attitude questionnaire.
 
 ## Analysis
 
 ## Conclusions
+
+## Ethical Considerations
+
+This project deals with two primary ethical components. Human subject data was used from previous unpublished research work from Professor Megan Zirnstein at Pomona College across multiple regions, which includes the United States and Canada. While IRB approval was gained to conduct this research, the current data analysis is an extension that requires no board review due to the already anonymized nature of the data and a further aggregated form of reporting results minimizing any possible re-identification of participants. The human subject data was never uploaded to a public repository and was always maintained locally or moved through private data sharing exports. Similarly, the Bangor Miami Corpus () comes from voluntary collection of conversations from participants that were gathered through advertisement or word-of-mouth. The participant had complete control of the conversation selected to be recorded, and any other recorded speaker was retroactively asked for consent once the recordings were submitted for review; if they did not provide consent, their audio was removed from the file, and no transcript was created. In the list of speakers within the conversation, the unidentified speaker is labeled as OSE. All other participants were provided a pseudonym. 
+
+The second component involved reproducibility. Open access in Cognitive Science is often seen in stimuli and task sharing; data to specific participant trials is often more restrictive. This data has not been precurated to be accessible to the public. While direct access to the human subject data is not possible, the Bangor Miami Corpus () is publicly downloadable through a dedicated website, BangorTalk, in three formats. Within the GitHub of this project, code and explanatory README files provide a background on how the data was analyzed. 
