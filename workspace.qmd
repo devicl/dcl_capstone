@@ -16,6 +16,8 @@ library(polyglotr)
 library(stringdist)
 library(udpipe)
 library(rvest)
+library(stringi)
+library(performance)
 # herring1_cgwords <-read.delim("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/miami/herring1_cgwords.tsv")
 
 corpus_quest <-readxl::read_excel("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/Questionnaire_data_Miami.xls", skip = 1)
@@ -53,6 +55,8 @@ The goals of this section:
 
 - Create separate categories for POS, gender, code-switch, next-word (noun -article in single observational unit), next POS, word gender, engtrans , spatrans,
 
+The corpus provides foundations for Linguistic data as it provides morphosyntactic information of every included word in the corpus. The automatic glossing has to be parsed for information of interest and cleaned for conclicting information such as mixed language labeling. This dataset is meant to match along audio files also found within the <https://bangortalk.org.uk/speakers.php?c=miami> website. However, the audio files are not of interest in this project.
+
 ```{r cleaning}
 
 #Remove punctuation
@@ -66,7 +70,7 @@ clean_data <- all_data |>
     global_word_id = row_number(),
     morph = str_extract(auto, "(?<=\\.).*"),
     engtrans = if_else(langid == "spa", str_extract(auto, "^[^.]+"), surface),
-    pos = if_else(str_detect(morph, "."), str_extract(morph, "^[^.]+"), morph),
+    pos = str_extract(morph, "^[^.]+"),
     langid = str_replace(langid, "eng&spa", "eng"),
     # might change to remove
     pos = na_if(pos, ""),
@@ -97,25 +101,29 @@ boundaries <- clean_data |>
   filter(!is.na(next_lang), pos == "DET", next_pos == "N") |> #Utterance end filter (speaker change)
   mutate(switch = as.integer(langid != next_lang)) #binary codeswitch
 
-
 #Spanish translation for all target words
+#Creates separate dataframe for translations
+trans_lookup <- boundaries |>
+  filter(next_lang == "eng") |>
+  distinct(next_word) |> #avoids repeated words
+  mutate(spatrans = map_chr(next_word, \(w)
+                            google_translate(w, target_language = "es", source_language = "en")))
+write_csv(trans_lookup, "trans_lookup.csv") #file for the translations
+
+#join data
+#standardized words - removed accents
 #conate status by string similariry
-boundaries <- boundaries |> #translate a column of english words to spanish
+boundaries <- boundaries |>
+  left_join(trans_lookup, by = "next_word") |>
   mutate(
-    spatrans = if_else(
-      langid == "eng",
-      google_translate(
-        next_word,
-        target_language = "es",
-        source_language = "en"
-      ),
-      next_word
-    ),
-    sim_lv = stringsim(word_engtrans, spatrans, method = "lv"),
+    spatrans = if_else(next_lang == "eng", spatrans, next_word),
+    sim_lv = stringsim(stri_trans_general(word_engtrans, "Latin-ASCII"),
+                       #standardizes, not changed unless loanword
+                       stri_trans_general(spatrans, "Latin-ASCII"), method = "lv"),
+                      #standardizes, removed accents
     cognate_status = if_else(sim_lv >= 0.6, "C", "NC"),
-    spa_length = str_length(spatrans),
-    eng_length = str_length(word_engtrans)
-  ) #variable as all words
+    spa_length = str_length(spatrans), eng_length = str_length(word_engtrans))
+
 
 #this automatically assigns gender to all words
 #translated from english to spanish
@@ -130,13 +138,16 @@ gender_join <- udpipe_annotate(ud_model, x = boundaries$spatrans) |>
   as.data.frame() |>
   select(doc_id, token, upos, feats) |>
   mutate(
-    gender = sub(".*Gender=([A-Za-z]+).*", "\\1", feats),
-    gender = ifelse(grepl("Gender=", feats), gender, NA),
-    doc_id = as.integer(str_remove(doc_id, "doc"))
+    noun_gender = sub(".*Gender=([A-Za-z]+).*", "\\1", feats),
+    ud_gender = recode(str_extract(feats, "(?<=Gender=)\\w+"), Fem = "F", Masc = "M"),
+    join_id = as.integer(str_remove(doc_id, "doc"))
   )
 
 #This is the resulting dataset after cleaning
-translateb <- left_join(boundaries, gender_join, by = c("join_id" = "doc_id"))
+translateb <- boundaries|>
+rename(det_gender = gender) |>
+left_join(gender_join, by = "join_id") |>
+  mutate(noun_gender = coalesce(gender_word, ud_gender))
 
 ```
 
@@ -148,17 +159,24 @@ Goals:
 
 - Spanish use per speaker
 
-- Frequency of code-switch per speaker and part of speech
+- Rate of code-switch per speaker and part of speech
+
+- Remove unidentified speakers that were excluded from glossing or audio, placeholder OSE
+
+The following code provides a glimpse at the corpus holds. Showing the general shape of conversational habits speakers may hold and the presence of the speaker within the corpus. Here, rate is not reflective of true code-switching habits. Frequency does not equal habitual code-switcher. While this corpus allows speakers to chose conversational partners for a comfortable code-switching context to occur, it would be improbable to hear a conversation where the speakers switch languages every other sentence, tracking to an outcome of 50% English and 50% Spanish.
 
 ```{r summary}
 #utterance word length by speaker
+#or on average how many words in a sentence a speaker uses
 all_data |>
-    add_count(speaker, utterance_id, filename) |>
     filter(speaker != "OSE")|> #remove OSE
+    count(speaker,utterance_id, filename, name = "len")|>
     group_by(speaker) |>
-    summarise(avg_sentence = mean(n)) |> # keep until here for avg utternace length
+    summarise(avg_sentence = mean(len)) |> # keep until here for avg utternace length
   ggplot(aes(x=avg_sentence)) + # prob remove not that useful
   geom_histogram(bins = 80, fill = "#FF513D") 
+
+
 
 #spanish word use by speaker
 all_data |>
@@ -170,15 +188,18 @@ all_data |>
   theme_minimal() +
   theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
-#Rate on determiner-noun switches
-Spk_rate_table <- boundaries |>
+#Rate on determiner-noun switches by speaker
+boundaries |>
   group_by(speaker) |>
   summarise(
     boundaries = n(),
     switches   = sum(switch),
     rate       = switches / boundaries,
     .groups = "drop"
-  )
+  ) |>
+  arrange(desc(rate)) |>
+  head(10)
+
 
 #switches on det-noun boundaries
 boundaries |> 
@@ -193,43 +214,62 @@ boundaries |>
 
 This section works to form the baseline comparison between experimental and corpus data. It investigates the ability of determiners to predict switches and how cognates and non-cognates further inform this.
 
-Goals:
+Goals - Corpus:
 
-- Part 1 Corpus: All Determiner
+- Part 1 Corpus: All Determiner gender switches
 
-- Part 2 Corpus: Singular vs Plural
+- Part 2: All noun gender switches
 
-- Part 3 \_\_\_\_
+- Part 3: Noun-Gender matching and non-matching switches
 
 - rate comparison -\> anova between
 
 - gender of det, gender of following noun, code-switch
 
-```{r gendercomp}
+First, the corpus section makes 3 graphs that output slightly different things. The first graph shows the proportion of code-switches that happened per feminine or masculine determiners. The second graph shows the proportion of switches that happened when the gender of the following noun was masculine or feminine. Finally, the third graph combines both to show the possible det-noun gender matches. Possible groups are therefore, feminine determiner and feminine word or feminine determiner and masculine noun, etc.
 
-boundaries |>
-  filter(gender == "F"| gender =="M", !is.na(cognate_status)) |>
-  group_by(gender, cognate_status) |>
+```{r gendercomp}
+#determiner gender
+translateb |>
+  filter(det_gender == "F"| det_gender =="M", !is.na(cognate_status)) |>
+  group_by(det_gender, cognate_status) |>
   summarize(boundaries = n(),
             switches   = sum(switch),
             rate       = switches / boundaries,
             .groups = "drop") |> # rate of switch between f/m det and following nouns
-ggplot(aes(x = gender, y = rate)) +
+ggplot(aes(x = det_gender, y = rate)) +
   geom_col(fill = "darkgreen") +
   facet_grid(~cognate_status) +
   coord_cartesian(ylim = c(0,1)) + 
   theme_linedraw()
 
+#noun gender
 translateb |>
-  filter(gender.x == "F"| gender.x =="M",!is.na(cognate_status)) |>
-  group_by(gender.y, cognate_status) |>
+  filter(det_gender == "F"| det_gender =="M",!is.na(cognate_status)) |>
+  group_by(noun_gender, cognate_status) |>
   summarize(boundaries = n(),
             switches   = sum(switch),
             rate       = switches / boundaries,
             .groups = "drop") |># rate of switch between f/m det and following nouns
-  ggplot(aes(x = gender.y, y = rate)) +
-  geom_col(fill = "#FF513D") +
+  filter(noun_gender == "F"|noun_gender == "M") |>
+  ggplot(aes(x = noun_gender, y = rate)) +
+  geom_col(fill = "#5D3A9B") +
   facet_grid(~cognate_status) +
+  coord_cartesian(ylim = c(0,1)) +
+  theme_linedraw()
+
+#det-noun matching
+translateb |>
+  filter(det_gender == "F"| det_gender =="M",!is.na(cognate_status)) |>
+  group_by(noun_gender,det_gender, cognate_status) |>
+  summarize(boundaries = n(),
+            switches   = sum(switch),
+            rate       = switches / boundaries,
+            .groups = "drop") |># rate of switch between f/m det and following nouns
+  filter(noun_gender == "F"|noun_gender == "M") |>
+  ggplot(aes(x = noun_gender, y = rate)) +
+  geom_col(fill = "#FF513D") +
+  facet_grid(det_gender~cognate_status) +
   coord_cartesian(ylim = c(0,1)) +
   theme_linedraw()
 
@@ -239,7 +279,13 @@ translateb |>
 
 "The current study aimed to assess whether bilinguals similarly use visual cues in the parafovea, such as orthographic form and language status, to anticipate and therefore reduce costs related to the processing of an intra-sentential code-switch" - Bruni, Zirnstein & Dassias
 
-Cleaning
+Goals:
+
+- Clean to desired outcomes (participant did not skip the determiner and fixated on the relevant noun.
+
+- recreate study graphs
+
+This sections utilizes the main experimental section of the study. The outcome variable of interest for eye-tracking is the first pass fixation time. That is to say when first coming across the word how much time did their gaze linger. This is taken as an indicator of reading and processing ability. If a participants spends longer on words it may mean they induce a higher processing cost. This serves as a comparison grammatical gender in the corpus.
 
 ```{r}
 et_data_clean <- et_data |>
@@ -249,6 +295,7 @@ et_data_clean <- et_data |>
 ```
 
 ```{r}
+#fixation time ~ determiner gender, code_switch, masked, cognate
 det_time <- et_data_clean |>
   group_by(cognate_status, code_switch, gender, Masked) |> # the 4 things we care about
   filter(Article == 1, IA_SKIP == 0, IA_LEGAL == 1) |>
@@ -259,6 +306,7 @@ det_time <- et_data_clean |>
     SE =SD/sqrt(n),
     .groups = "drop")
   
+#fixation time ~ noun gender, code_switch, masked, cognate
 target_time <- et_data_clean |>
   group_by(cognate_status, code_switch, gender, Masked) |> # the 4 things we care about
   filter(Target == 1, IA_SKIP == 0, IA_LEGAL == 1) |>
@@ -299,6 +347,8 @@ ggplot(det_time, aes(x = code_switch, y = group_mean, fill = Masked)) +
 
 ```
 
+The outcome shows that the lowest processing cost emerges from masculine cognate target nouns signalling that the switch was anticipated. Processing cost wasFeminine-gender non-cognates were the only condition that invoked a switch cost, as in it was harder to switch languages when the switch happens for a feminine noun.
+
 ### Stimuli Comparison
 
 In this section, the corpus is used as a validation of the stimuli created for the experimental cognitive science research. Since the stimuli is created for testable purposes, sometimes it can sound very detached from naturally occurring patterns. The Cognitive Science study tried to create close to natural sentence stimuli with a pre-selected code-switch. A major component of language stimuli is frequency and length as both can affect reading times, with low-frequency and longer words causing variation in interpreting the results because of an added confounding variable, therefore do these characteristics match in
@@ -324,7 +374,7 @@ corpus_freq_join |>
   summarize(mean(Lg10WF, na.rm = TRUE))
 
 
-exp_first_join <- full_join(et_data_clean, CS_Parafovea_norming, by = "trial", relationship = "many-to-many")
+exp_first_join <- left_join(et_data_clean, CS_Parafovea_norming, by = "trial", relationship = "many-to-many")
 
 
 # Graphs  of the relationship between  word frequency (article or noun) and dwell time.
@@ -372,7 +422,15 @@ corpus_quest |>
   labs(title = "Corpus Speakers' Gender")
   
 
-exp_subjects <- exp_subjects[1:(nrow(exp_subjects)-7),]
+exp_subjects <- exp_subjects |>
+  rename(Subjn = Subject) |>
+  filter(str_detect(as.character(Subjn), "^\\d+$")) |>   # keeps only real subject rows
+  mutate(
+    Subjn  = as.numeric(Subjn),
+    Gender = na_if(Gender, "."),
+    across(c(CSQ3, CSQ7), \(x) as.numeric(na_if(as.character(x), "."))),
+    cs_habit = rowMeans(cbind(CSQ3, CSQ7))
+  )
 
 exp_subjects |>
   filter(Gender != ".")|>
@@ -391,48 +449,41 @@ exp_subjects |>
 
 # corpus_quest |>
 # cor(corpus_quest$`I keep langs separate`, corpus_quest$`Langs should be sep`,method = "spearman")
-
-test <- corpus_quest |>
-  mutate(
-    cs_act = 6-`I keep langs separate`,
-    cs_feel = 6-`Langs should be sep`,
-    cs_habit = rowMeans(cbind(cs_act, cs_feel)))
+# 
+# test <- corpus_quest |>
+#   mutate(
+#     cs_act = 6-`I keep langs separate`,
+#     cs_feel = 6-`Langs should be sep`,
+#     cs_habit = rowMeans(cbind(cs_act, cs_feel)))
 
 
 
 #habits of experimental
-exp_subjects <- exp_subjects |>
-  mutate(
-    CSQ3 = as.numeric(CSQ3),
-    CSQ7= as.numeric(CSQ7),
-    cs_habit = rowMeans(cbind(CSQ3, CSQ7))
-  )
-exp_subjects <- rename(exp_subjects, "Subjn" = "Subject") 
-exp_subjects <- exp_subjects|>
-  mutate(Subjn = as.numeric(Subjn))
-et_target <- et_data_clean |>
-  filter(Article == 1, IA_SKIP == 0, IA_LEGAL == 1)
+exp_second_join <- left_join(exp_first_join, exp_subjects, by = "Subjn", relationship = "many-to-one")
 
-exp_second_join <- full_join(exp_first_join, exp_subjects, by = "Subjn", relationship = "many-to-one")
 #plot speaker CS rating and fixation time
-exp_second_join |>
-  group_by(cs_habit) |>
-  summarize(avg = mean(IA_FIRST_RUN_DWELL_TIME))|>
-ggplot( aes(x = cs_habit, y = avg)) +
-  geom_violin()
+habit_data <- exp_second_join |>
+  filter(Target == 1, !is.na(cs_habit)) |>
+  mutate(cs_habit = as.numeric(as.character(cs_habit))) |>   # guards against a factor column
+  group_by(Subjn, cs_habit) |>
+  summarise(avg = mean(IA_FIRST_RUN_DWELL_TIME), .groups = "drop") |>
+  mutate(habit_level = factor(cs_habit))
 
+count(habit_data, habit_level)   # check n per level before choosing a plot
 
+ggplot(habit_data, aes(x = habit_level, y = avg)) +
+  geom_jitter(width = 0.15, alpha = 0.6) +
+  stat_summary(fun.data = mean_se, color = "red") +
+  labs(x = "Self-reported code-switching habit",
+       y = "Mean target dwell time (ms)")
 ```
 
 ## Statistical Modeling
 
 ```{r}
-# mlm <- glmer(switch ~ pos + location + (1|speaker) , data = translateb , family = binomial(link = "logit"))
-# 
-# summary(mlm)
 
 model_data <- et_data_clean |>
-  filter(Masked == "N", IA_LEGAL == 1) |>
+  filter(IA_FIRST_RUN_DWELL_TIME >= 80) |>
   mutate(logdwell = log(IA_FIRST_RUN_DWELL_TIME))
 
 ggplot(model_data, aes(IA_FIRST_RUN_DWELL_TIME)) +
@@ -440,14 +491,29 @@ ggplot(model_data, aes(IA_FIRST_RUN_DWELL_TIME)) +
 ggplot(model_data, aes(logdwell)) +
   geom_histogram(bins = 100)
 
-quantile(model_data$IA_FIRST_RUN_DWELL_TIME, c(.001, .01, .05, .5, .95, .99, .999))
-
-
-model <- lmer(log(IA_FIRST_RUN_DWELL_TIME) ~ code_switch*  cognate_status * gender + (1 + code_switch | Subjn) + (1|trial), data = filter(et_data_clean, Masked == "N"))
-
-model <- lmer(log(IA_FIRST_RUN_DWELL_TIME) ~ code_switch*  cognate_status + (1|trial), data = filter(et_data_clean, Masked == "N"))
-summary(model)
-
-hist(log(et_data_clean$IA_FIRST_RUN_DWELL_TIME))
 qqnorm(log(et_data_clean$IA_FIRST_RUN_DWELL_TIME))
+
+####
+target_data <- et_data_clean |>
+  left_join(CS_Parafovea_norming, by = "trial") |>
+  filter(Target == 1, IA_FIRST_RUN_DWELL_TIME >= 80) |> 
+  mutate(across(c(code_switch, cognate_status, gender, Masked), factor),
+         logdwell = log(IA_FIRST_RUN_DWELL_TIME))
+
+m1 <- lmer(logdwell ~ code_switch * cognate_status * Masked + gender +
+             scale(EngSw_Length) + scale(EngSw_logF) + (1|Subjn) + (1|trial),
+           data = target_data)
+summary(m1)
+
+check_model(m1)
+
+m_corpus <- glmer(switch ~ det_gender * cognate_status + (1|speaker) + (1|next_word),
+                  data = filter(translateb, langid == "spa", det_gender %in% c("F","M")),
+                  family = binomial)
+
+summary(m_corpus)
 ```
+
+## Ethics
+
+Data Availability and Accessibility, Impact, and Privacy discussed in paper report of the data. Found in the GitHub repository.
