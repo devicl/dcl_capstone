@@ -117,7 +117,7 @@ The synthetic used words overall mimic the shape of natural use language words. 
 
 ```{r}
 #| label: fig-length
-#| fig-cap: "Word length in corpus nouns and experimental stimuli."
+#| fig-cap: "Dwell time vs word frequency."
 #| echo: false
 
 
@@ -140,7 +140,7 @@ Individual differences in speaker habits are suggested to be a significant varia
 
 ```{r}
 #| label: fig-age
-#| fig-cap: "Word length in corpus nouns and experimental stimuli."
+#| fig-cap: "Age distribution of participants."
 
 
 people <- bind_rows(
@@ -159,7 +159,7 @@ Sex is also often considered in regard to processing capabilities across multipl
 
 ```{r sex}
 #| label: fig-sex
-#| fig-cap: "Gender proportion of participants"
+#| fig-cap: "Participant gender proportion in corpus and stimuli."
 
 
 people <- bind_rows(
@@ -179,7 +179,7 @@ The base comparison between datasets uses ggplot to visualize differences in eye
 
 ```{r}
 #| label: fig-etwordgen
-#| fig-cap: "Gender proportion of participants"
+#| fig-cap: "Target Noun Dwell Time by Cognate, Gender, and Masked Condition."
 
 target_time <- finaletdata |>
   group_by(cognate_status, code_switch, gender, Masked) |> # the 4 things we care about
@@ -239,7 +239,7 @@ From graphing the use of masculine and feminine determiners, the experimental da
 
 ```{r}
 #| label: fig-corpusgenrate
-#| fig-cap: "Gender proportion of participants"
+#| fig-cap: "Target Determiner Dwell Time by Cognate, Gender, and Masked Condition"
 
 
 finacorpusdata |>
