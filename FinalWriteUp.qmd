@@ -7,6 +7,7 @@ format:
     toc: true
     number-sections: true
     geometry: margin=1in
+    fig-pos: "H"
 execute:
   echo: false
   warning: false
@@ -254,7 +255,7 @@ finacorpusdata |>
   facet_grid(~cognate_status) +
   coord_cartesian(ylim = c(0,1)) + 
   theme_linedraw() +
-  labs(title = "rate of switch by determiner gender")
+  labs()
 
 #noun gender
 finacorpusdata |>
@@ -270,7 +271,7 @@ finacorpusdata |>
   facet_grid(~cognate_status) +
   coord_cartesian(ylim = c(0,1)) +
   theme_linedraw() +
-  labs(title = "rate of switch by noun gender")
+  labs()
 ```
 
 The corpus data shows a preference for masculine determiners over switches at feminine determiners when the following word is either a cognate or non-cognate. The rate of the switch was similar for cognate and non-cognate nouns regardless of gender. 
@@ -281,7 +282,6 @@ Finally, the eye-tracking data was modeled with a linear mixed-effects model, or
 
 ```{r}
 #| label: fig-lmer
-#| eval: false
 
 exp_model <- finaletdata |>
   group_by(Subjn, trial) |>
@@ -301,16 +301,43 @@ expm <- lmer(logdwell ~ code_switch * cognate_status * gender * Masked +
                scale(word_length) + scale(word_logF) +
                (1 | Subjn) + (1 | trial), data = exp_model)
 
-summary(expm)
 
 cond_3 <- emmeans(expm, pairwise ~ code_switch | cognate_status * gender * Masked,
 )$contrasts
+
+exp_model2 <- finaletdata |>
+  group_by(Subjn, trial) |>
+  filter(any(Article ==1), any(Target == 1)) |>   # both regions read
+  ungroup() |>
+  filter(Article ==1, IA_FIRST_RUN_DWELL_TIME >= 80) |>
+  mutate(across(c(code_switch, cognate_status, gender, Masked), factor),
+         word_length = if_else(code_switch == "S", EngSw_Length, SpanT_Length),
+         word_logF   = if_else(code_switch == "S", EngSw_logF, SpanT_logF),
+         logdwell = log(IA_FIRST_RUN_DWELL_TIME),
+         invdwell = -1000 / IA_FIRST_RUN_DWELL_TIME) |>
+  drop_na(cs_habit, word_length, word_logF)
+
+
+expm2 <- lmer(logdwell ~ code_switch * cognate_status * gender * Masked +
+                code_switch * scale(cs_habit) +
+                scale(word_length) + scale(word_logF) +
+                (1 | Subjn) + (1 | trial), data = exp_model2)
+cond_2 <- emmeans(expm2, pairwise ~ code_switch | cognate_status * gender * Masked,
+)$contrasts
+
+```
+
+```{r}
+#| label: fig-LSM
+#| fig-cap: "Least-square Means of Noun Groups"
 summary(cond_3, by = NULL, adjust = "holm")
+summary(cond_2, by = NULL, adjust = "holm")
+
 ```
 
 # Discussion
 
-The least-squares means reveal that all 16 groups show non-significance. Non-masked masculine cognate nouns were the closest to significance (P = 0.0506). The corpus reflects a clear preference for masculine determiners over feminine across cognate conditions and a minimal preference for masculine nouns in cognate conditions. Eye-tracking statistical analysis fails to capture the natural language patterns in experimental design, as dwell time is marginally dissimilar across feminine and masculine grammatical gender. Low rates of feminine determiner use in code-switching did not reflect  significantly higher dwell times signaling more effortful processing costs. This could be a difference marked in language processing versus language production. Bilingual use control can be proactive or reactive, meaning that conflict is resolved in anticipation or as it arises. If proactive control works to prevent interference, the decision to use masculine determiner is taken before it is produced in production. If the interference has already happened such as in processing a switch, reactive control works to reassess the discontent.
+The least-squares means reveal that 16 groups show non-significance. The largest siwtch effect was for non-masked masculine cognate nouns (estimate = 0.163 of the log scale, adjusted p = 0.0506). Dwell time was 16% longer for non-switched nouns in the same conditions, although it fails to meet the 0.05 thershold. The corpus reflects a clear preference for masculine determiners over feminine across cognate conditions which was consistent with @valdeskroff2016 . A minimal preference for masculine nouns in cognate conditions. Eye-tracking statistical analysis fails to capture the natural language patterns in experimental design, as dwell time is visually dissimilar by minimal amounts across feminine and masculine grammatical gender. Low rates of feminine determiner use in code-switching did not reflect  significantly higher dwell times signaling more effortful processing costs. This could be a difference marked in language processing versus language production. Bilingual use control can be proactive or reactive, meaning that conflict is resolved in anticipation or as it arises [@Braver2012]. If proactive control works to prevent interference, the decision to use masculine determiner is taken before it is produced in production. If the interference has already happened such as in processing a switch, reactive control works to reassess the conflict.
 
 ## Limitations
 
@@ -354,9 +381,9 @@ The second component under ethical consideration is reproducibility. Open access
 | engtrans | String | English translation extracted from auto | Derived |
 | word_engtrans | String | English translation of the following noun | Derived |
 | word_gender | Categorical | Grammatical gender of the target noun from auto gloss | Derived |
-| gender_word\* | Categorical | Grammatical gender of the target noun; possible duplicate of word_gender | Derived |
+| gender_word | Categorical | Grammatical gender of the target noun; possible duplicate of word_gender | Derived |
 | sim_lv | Numeric | Levenshtein-based similarity of spatrans and the English | Derived |
-| cognate_status | Categorical | Cognate if sim_lv is above 0.6, otherwise non-cognate\* | Derived |
+| cognate_status | Categorical | Cognate if sim_lv is above 0.6, otherwise non-cognate | Derived |
 | spa_length | Numeric | Number of characters in the Spanish word | Derived |
 | eng_length | Numeric | Number of characters in the English word | Derived |
 | feats | String | Morphological features returned by udpipe | Derived |
