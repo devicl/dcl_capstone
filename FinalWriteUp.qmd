@@ -1,0 +1,365 @@
+---
+title: "Comparative Data: Bridging Language"
+author: "Devi Canseco Lopez"
+date: today
+format:
+  pdf:
+    toc: true
+    number-sections: true
+    geometry: margin=1in
+execute:
+  echo: false
+  warning: false
+  message: false
+bibliography: references.bib
+---
+
+```{r}
+#|label: setup
+#|include: false
+
+library(tidyverse)
+library(brms)
+library(lme4)
+library(polyglotr)
+library(stringdist)
+library(udpipe)
+library(rvest)
+library(stringi)
+library(performance)
+library(emmeans)
+
+finacorpusdata <- read_csv("finacorpusdata.csv")
+
+finaletdata <- read_csv("finaletdata.csv")
+
+CS_Parafovea_norming <- read.csv("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/CS Parafovea - items for cloze norming.xlsx - Sheet1.csv")
+
+corpus_quest <-readxl::read_excel("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/Questionnaire_data_Miami.xls", skip = 1)
+
+finalexp <-read_csv("finalexp.csv")
+
+et_data <-read_tsv("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/CS Parafovea - ALL participants ET data.xlsx - all participants.tsv")
+
+et_data_clean <- et_data |>
+  filter(IA_SKIP == 0, IA_LEGAL == 1) |>
+  mutate(IA_FIRST_RUN_DWELL_TIME = as.numeric(IA_FIRST_RUN_DWELL_TIME)) |>
+  rename(Subjn = `Subj No`)
+
+```
+
+# Introduction
+
+## The Bilingual Experience
+
+Bilingualism is a growing experience across the world, whether it is through late second-language acquisition, early childhood immersion, or other varied sources of exposure. Bilingualism, as it has been studied, is an ability that creates a cognitive, behavioral, and neural difference from a monolingual experience [see @bialystok2014 for a review]. Second-language acquisition, even at a perceived lower-than-mastery level, can be linked to varying levels of advantages in executive functions, which include working memory, inhibitory control, and flexibility [see @bialystok2014 for a review]. The prevailing conclusion for these differences is that bilinguals have a distinct structure for language than monolinguals. That is to say, bilinguals have a different form of language production and comprehension. In data, cognitive changes are measured through reaction times, physiological changes, and self-assessment questionnaires. The bilingual experience is documented through these methods in research, but language in natural use is a string of structured elements described by linguistics. Linguistic data differs greatly from controlled experimental research, but highlights a distinct avenue of bilingual language use in practice. 
+
+## Code-Switching
+
+Even within bilingual communities, further differences are observed in language control through code-switching. Language control allows for the delivery of the correct language in speech, preventing unintended insertions of a secondary language while talking to a speaker who only understands one. Alternatively, code-switching is the structured use of alternating languages within a conversation. Code-switching is seen for single-word insertion, sentence switches, or phrasal switches. Phrasal switches are generally preferred in experimental methods since they produce sustained language use rather than immediate reversal of languages, which could cause a temporary stronger inhibition of the dominant language (). While this can be accounted for in a controlled environment, it may not reflect natural speech articulation. The alternation between languages is seen to incur a switching cost, which is a delayed response time between the previous and current language in the face of inhibition demands. The patterns of code-switching are not well understood, but recent studies use linguistic signals to determine possible syntactic and grammatical restrictions imposed on code-switching languages. For example, combinations of determiners and nouns can be measured for congruency in languages with morphologically coded agreement, and commonality of use for those phrases. The N400 effect is an electroencephalography measure seen as a marker for incongruity in the semantic information of an item, often seen in language studies when a stimulus is incongruent with participant expectations in sentences like “Give grandmother her morning vodka”. @beattymartinez2017 measured determiner-noun differences through the N400 effect for habitual code-switchers and non-code-switchers. They found a greater N400 effect for grammatical incongruency in code-switchers and general early frontal activity to code-switching in non-code-switchers. The N400 signaled stronger reactions to feminine-determiner masculine noun incongruencies such as “la fork” in identified code-switchers, while non-code-switchers did not show this sensitivity; yet in production, code-switchers produced these mixed pairings at a higher rate than non-code-switchers, with a bias for masculine-determiner and feminine-noun over the opposite pairing. This study further reflects the theoretical model of the Adaptive Control Hypothesis that poses flexibility in language control depending on conversational contexts, signaling there is a degree of predictability in which code-switching is structured in relation to an individual's interaction with their language. Code-switching can be prompted in research through direct code-switch stimuli integration of code-switches. For example, a participant reading the sentence “Mi padre me regaña todo el tiempo cuando salgo en motocicleta sin el helmet secured tightly” which can then be compared to the sentence “Mi padre me regaña todo el tiempo cuando salgo en motocicleta sin el casco bien colocado”. While this is not a perfect comparison as some words have different semantic translations, it is a close comparison for the target window of “el helmet”. Essentially, code-switching stimuli are made to closely resemble naturalistic events to prevent additional confounding results outside of speaker habits. Comparing synthetic sentences to naturally generated speech validates the structure of stimuli. Natural speech is often the primary data collection method in the field of syntax. Language tagging, or glossing, allows for closer interpretation of speech patterns of language communities, allowing for comparison from close and far neighbors. @valdeskroff2016 and @fricke2016 utilize these data points to map code-switching patterns.
+
+## Prediction
+
+Prediction is seen as the ability to anticipate the upcoming word by semantic constraint or context. Auditorily, phonetic variation, including voice onset and speech rate,  occurs as a signal of code-switching, aiding in the anticipation of a code-switch [@fricke2016]. Other linguistic signals observed manifest at a syntactic level, through preference as seen in @beattymartinez2017. @fricke2016 explored the factors that trigger code-switching as a language activation effect utilizing the Bangor Miami Corpus of English-Spanish codeswitching [@deuchar2014], where they found that the presence of a prior code-switch triggered following code-switches for close distance utterances and words. @valdeskroff2016 focused on code-switching between determiners and noun phrases in the Bangor Miami Corpus and found that in gendered determiners of Spanish there is a significant preference for masculine determiners regardless of the noun phrase’s Spanish gender. Valdés Kroff concludes that masculine determiners can function as a predictor for a code-switch of the noun phrase. Predictability in code-switching is informed by the surrounding context. Within a determiner-noun framework, the dependency of agreement and form ties the expectation of one word to the other.
+
+## The Current Project
+
+The study of language and language use is fundamentally interdisciplinary. Cognitive science takes a foundational framework from syntactic structures to approach bilingualism in specific filtered cases. While both linguistics and Cognitive Science approach bilingualism and the interaction of language as areas of rich novel information of the human ability, they differ vastly in methods and data production. How do the research methods of linguistics inform the methods of Cognitive Science in language research? How do these datasets parallel each other? This is an attempt to revise findings from eye-tracking in rate patterns of bilingual speakers. The current analysis aims to investigate the syntactic prediction brought by looking at selective sections of part of speech in bilingual conversation by comparing a bilingual corpus to experimental data on predictive code-switching. Like Valdés Kroff (2016), a focus on the form relationship between determiners and succeeding nouns is a major focus point of this study. The first part of the analysis is a replication of prior work comparing the use of determiners as markers of code-switches as a base of comparison for experimental data analysis in corpus work by observing if controlled outcomes are reflective of naturally occurring patterns. This suggests that having access to prior conversational information about a target, in this case the target nouns, should predict a code-switch event. In further specificity, the lexical information is provided by the gender agreement of the paired determiner prior to code-switching. Across the two datasets, the umbrella that characterizes the information provided by the article is morpheme elements and form, while the corpus provides auditory information that is not used for the current comparison. The information is derived from morphosyntactic information as a closer comparison to controlled syntactic stimuli. Following a base comparison, the analysis seeks to explore particular qualities pertaining to other variable effects on code-switching. Other variables of interest include speaker effects, which are categorized by background characteristics of participants in both datasets, and stimuli creation, which is an exploration of the naturalistic approximation of the material used for experimental data collection. This project uses cleaned data to form visualizations; the code is documented in this GitHub repository: https://github.com/devicl/dcl_capstone.
+
+# Methods
+
+The study utilized the open-access Bangor Miami Corpus [@deuchar2014]. This data was compiled from conversational recordings of 84 participants living in Miami, Florida, which was then automatically glossed for part of speech and language. The speakers themselves are anonymous, with speech from non-consenting participants being redacted from the corpus. The other data source is prior human subject research data gathering from an eye-tracking task conducted by Michelle Bruni, Megan Zirnstein, & Paola E. Dussias in affiliation with the University of California, Riverside and Pennsylvania State University. All data analysis was conducted in R, utilizing the tidyverse, brms, polygoltr, stringdist, udpipe, rvest, stringi, performance, emmeans, and lme4 packages. The first portion of the project’s process outlines the process of cleaning the 56 Bangor Miami Corpus (2014) downloadable files to create comparable variables derived from the set of existing variables in the eye-tracking data. The second section provides visualizations of data trends across both datasets. The final section applies a mixed-effects linear regression to model dwell time on the target word and determiner. 
+
+## Experimental Design
+
+The primary purpose of the eye-tracking data is to investigate whether an orthographic preview benefits code-switchers’ language production and how this benefit is affected by gender markers. This data source is composed of multiple datasets. The primary dataset is eye-tracking measurements; this corresponds to the experimental measurements of participant reading time and stimuli presentation. The variables provided in this set include first run dwell time, trial, subject number, code switch condition, masked condition, cognate status, gender of word and determiner, determiner, target word, article, target, skipped trial, for failed to fixate on target determiner or target word, amongst other variables that provide additional information not regarded for the purpose of this project. The second dataset of interest is the stimuli data, which provides trial, cognate status, gender, Spanish target word, English target word equivalent, word length for each language, and word frequency for each language. The stimuli consist of sentences controlled for target word length and word frequency. The target words consist of English and Spanish words that are cognates and non-cognates. The target words are embedded in sentences that are either masked code-switch, masked non-code-switch, previewed code-switch, or previewed non-code-switch. The stimuli are restricted to phrasal code-switches, meaning the target word initiates the transition between Spanish and English. Articles were not controlled for plurality and form, which results in cases such as “las”, “la” in the same category as the preposition “de” and the adverb “poco”. The term article, here referred to as determiner, was used as a general category for the subsequent spot of the target word. Subject data was an additional data file that contained the answers to a code-switching questionnaire, subject number, eye-tracking data used, age, and language proficiency measures. The AX-Continuous Performance Test  (AX-CPT) data used to measure cognitive control, included in subject data, was excluded from this comparison.
+
+## Bangor Miami Corpus
+
+The corpus data was exported as a zip containing .tsv files from <https://bangortalk.org.uk/downloads.php>. Each file contains 13 variables, 5 of which contained entirely NA values. This was likely due to CLAN being the intended software for language analysis by the authors of the corpus, which integrated tiers that did not carry over to other formats. The remaining 8 variables: word_id, utterance_id, location, surface, auto, speaker, langid, and file name were mutated to create the categories: gloss, global_word_id, pos, gender, next_lang, next_word, next_pos, switch, spatrans, engtrans, word_gender, cognate_status, spa_length, and eng_length. See Appendix 1 for a table of variable information and limitations of inclusion. The corpus further provides an additional participant background and language attitude questionnaire. The questionnaire provides age, sex, language proficiency, language separation, and language separation attitude, amongst other participant background variables. The subject labeling is not consistent across datasets.
+
+# Data Curation
+
+## Cognitive Science Study Data
+
+This study poses the Cognitive Science datasets as the focal point. The data was cleaned to remove failures in eye-tracking where no dwell time measurements were obtained and where the article was skipped.
+
+## Linguistic Corpus
+
+The corpus was first filtered against filler items, such as “um” and mixed language labeling items. This refers to words that may be referential to one language but share phonetic information or are presented with opposing phonetic information to what is expected. Such as, the word “Oprah” refers to a particular known English speaker but may be pronounced with Spanish acoustics.  References to speaker “OSE” were also removed, as this was the labeling for empty speaker cells for people who opted for their speech to be excluded from the corpus. Global_word_id was created to have a unique ID matched to every word in the corpus. The variables morph, pos, engtrans, and gender were created through regular expressions extracting the relevant information from the variable auto. Next_lang, next_word, next_pos, gender_word, and word_engtrans, created by looking ahead with lead(), held the information of the noun following the determiner once pos was filtered to only show determiners and word_pos filtered for nouns. The switch variable was treated as the outcome variable for comparisons, and it was created by comparing the languageid of the target word to the determiner. If they differed, a code-switch occurred. The package polyglotr provided google_translate() that was mapped to parse through unique instances of nouns and return a Google translation of the word. The request was made into a separate file that was then joined to the cleaned corpus. Cognate_status was created using the strindist library to first create the sim_lv variable that uses Levenshtein distance to calculate the minimum number of single-symbol edits needed to transform a word from one language to the other. If the level was above a 0.6 threshold, it was labeled a cognate. Length of word variables was done through n() count of string. Ud_gender was joined from a separate dataframe created using the udipipe library, which tags for relevant information using Universal Dependencies (CoNLL-U) data. Noun_gender combined the gender tagging of the original data and ud_gender by filling the tagging NA rows of the original data with taggings from ud_gender.
+
+# Comparisons
+
+## Stimuli Creation
+
+A major part of a study’s design is creating naturalistic stimuli that closely mimic what participants may encounter in everyday contexts as a close approximation of how the brain processes language and information. Word frequency and length are considerations based on assumptions of higher processing costs with unfamiliar objects and potential inattention to overly familiar objects. To show word frequency and length in the corpus, the data was joined with SUBTEXTus (2009), which is a dataset containing over 51 million entries of words used in movie and TV scripts. Frequency is derived from the presence of words within the millions of entries. This data was also used to report the frequency of eye-tracking stimuli target words. Variables of frequency for English words, the length of Spanish, and the length of English translations of the target noun were compared for the two datasets. 
+
+```{r}
+#| label: fig-freq
+#| fig-cap: "Word frequency of stimuli and corpus word use."
+#| echo: false
+natural <- finacorpusdata |>
+  filter(switch == 1, next_lang == "eng") |>
+  distinct(word_engtrans, .keep_all = TRUE) |>
+  transmute(source = "Corpus", length = eng_length, logfreq = Lg10WF)
+
+stimuli <- CS_Parafovea_norming |>
+  transmute(source = "Stimuli", length = EngSw_Length, logfreq = EngSw_logF)
+
+bind_rows(natural, stimuli) |>
+  pivot_longer(c(length, logfreq)) |>
+  ggplot(aes(value, fill = source)) +
+  geom_density(alpha = 0.5) +
+  facet_wrap(~name, scales = "free")
+```
+
+The synthetic used words overall mimic the shape of natural use language words. The frequency of nouns within the corpus is right-skewed, leaning towards more frequent words as the main composition of the stimuli. Word length in corpus speech contains two peaks, while stimulus words concentrate in one. There is also a visible range that is potentially relevant between 2- to 10-letter words. Exploring the presence of the range compared to reading times, in @fig-length, suggests a positive correlation between word length and dwell time.
+
+```{r}
+#| label: fig-length
+#| fig-cap: "Word length in corpus nouns and experimental stimuli."
+#| echo: false
+
+
+
+finaletdata |>
+  filter(Target ==1, IA_SKIP == 0, IA_LEGAL == 1) |>
+  group_by(EngSw_Length) |>
+  summarise(avg = mean(IA_FIRST_RUN_DWELL_TIME), 
+            .groups = "drop_last") |>
+  ggplot(aes(x = EngSw_Length, y = avg)) +
+  geom_point() +
+  labs(title = "dwell time vs noun length", 
+       x = "Length(eng)", 
+       y = "avg dwell time (ms)")
+```
+
+## Participant Pool
+
+Individual differences in speaker habits are suggested to be a significant variable for code-switching patterns (Fricke & Zirnstein, 2022). Both datasets provide a version of speaker habits through questionnaires. Age of participants is a relevant factor as cognitive control and language inhibition can reflect differently across participant groups, peaking in early to middle adulthood and declining in later adulthood (Van Humbeeck et al., 2025). 
+
+```{r}
+#| label: fig-age
+#| fig-cap: "Word length in corpus nouns and experimental stimuli."
+
+
+people <- bind_rows(
+  corpus_quest |> transmute(source = "Corpus", age = as.numeric(Age), sex = Sex),
+  finalexp |> transmute(source = "Experiment", age = as.numeric(Age), sex = Gender))
+
+
+ggplot(people, aes(source, age)) + 
+  geom_boxplot()
+
+```
+
+The age of participants for the corpus (*M* = is on average higher than that of the experimental study (*M* = . This may contribute to speech pattern differences.
+
+Sex is also often considered in regard to processing capabilities across multiple tasks. While in code-switching research, it is still undetermined if sex is a significant factor in code-switching habits, it is nonetheless measured as a possible distinction.
+
+```{r sex}
+#| label: fig-sex
+#| fig-cap: "Gender proportion of participants"
+
+
+people <- bind_rows(
+  corpus_quest |> transmute(source = "Corpus", age = as.numeric(Age), sex = Sex),
+  finalexp |> transmute(source = "Experiment", age = as.numeric(Age), sex = Gender))
+
+ggplot(drop_na(people, sex), aes(source, fill = sex))+ geom_bar(position = "fill") + 
+  labs(y = "Proportion")
+
+```
+
+The experimental study has a proportional overrepresentation of female participants. The corpus maintains a closer-to-equal ratio.
+
+## Grammatical Gender Comparison
+
+The base comparison between datasets uses ggplot to visualize differences in eye-tracking reading times. This was done as a 4x4 comparison between cognate status, gender, masked condition, and code-switch. The comparative outcome in the corpus data was determined to be the rate of code-switching within specified boundaries. A boundary is classified as the group of \[word\] and \[next word\] where the preceding group is entirely composed of determiners and the next word is entirely nouns. This is otherwise understood as “la mochila”, where a boundary exists after the determiner; data specifies the boundary marking the end of “la” as a word, comparing the language of “la” and “mochila”. Then the data was filtered for determiner, or article boundaries, that closely mirror the eye-tracking stimulus boundaries. The boundaries of focus were then \[Det\] \[Noun\], where a code-switch occurred if the language of the determiner did not equal the language of the noun. Like the experimental data, these restrictions cause a one-way track for code-switching from Spanish to English. The rate was calculated as a 2x2 comparison of gender and cognate status for the corpus. 
+
+```{r}
+#| label: fig-etwordgen
+#| fig-cap: "Gender proportion of participants"
+
+target_time <- finaletdata |>
+  group_by(cognate_status, code_switch, gender, Masked) |> # the 4 things we care about
+  filter(Target == 1, IA_SKIP == 0, IA_LEGAL == 1) |>
+  summarize(
+    group_mean = mean(as.numeric(IA_FIRST_RUN_DWELL_TIME)),
+    SD = sd(as.numeric(IA_FIRST_RUN_DWELL_TIME)),
+    n = n(),
+    SE =SD/sqrt(n),
+    .groups = "drop")
+
+#bar comparison of Target Noun Gender
+ggplot(target_time, aes(x = code_switch, y = group_mean, fill = Masked)) +
+  geom_bar(stat = "identity", position = position_dodge(0.9)) +
+  geom_errorbar(
+    aes(ymin = group_mean - SE, ymax = group_mean + SE),
+    position = position_dodge(0.9),
+    width = 0.25                 # Width of the horizontal error bar caps
+  ) +
+  facet_grid(cognate_status ~ gender) +
+  scale_fill_manual( values = c("Y" = "#D81B60", "N" = "#1E88E5")) +
+  coord_cartesian(ylim = c(220,380)) + 
+  theme_linedraw() + 
+  labs(title = "Target Noun Dwell Time by Cognate, Gender, and Masked Condition",
+       x = "Code Switch", 
+       y = "Reading Time(ms)")
+```
+
+```{r}
+#| label: fig-etdetgen
+#| fig-cap: "Gender proportion of participants"
+
+det_time <- finaletdata |>
+  group_by(cognate_status, code_switch, gender, Masked) |> # the 4 things we care about
+  filter(Article == 1, IA_SKIP == 0, IA_LEGAL == 1) |>
+  summarize(
+    group_mean = mean(as.numeric(IA_FIRST_RUN_DWELL_TIME)),
+    SD = sd(as.numeric(IA_FIRST_RUN_DWELL_TIME)),
+    n = n(),
+    SE =SD/sqrt(n),
+    .groups = "drop")
+ggplot(det_time, aes(x = code_switch, y = group_mean, fill = Masked)) +
+  geom_bar(stat = "identity", position = position_dodge(0.9)) +
+  geom_errorbar(
+    aes(ymin = group_mean - SE, ymax = group_mean + SE),
+               position = position_dodge(0.9),
+               width = 0.25                 # Width of the horizontal error bar caps
+             ) +
+  facet_grid(cognate_status ~ gender) +
+  scale_fill_manual( values = c("Y" = "#D81B60", "N" = "#1E88E5")) +
+  coord_cartesian(ylim = c(220,380)) + theme_linedraw() + 
+  labs(title = "Target Article Dwell Time by Cognate, Gender, and Masked Condition",
+         x = "Code Switch", y = "Reading Time(ms)")
+```
+
+From graphing the use of masculine and feminine determiners, the experimental data partially supports the alignment between the dominance of masculine grammatical gender and anticipation for a code-switch. Processing of a code-switch, as signaled by the time participants spend looking at the target word, is reduced under the masculine cognate nouns, non-masked, switch condition. Feminine target nouns under the masked switch condition appear to induce a switch cost, longer dwell times for switch conditions, along with feminine non-masked determiners before non-cognates and masculine cognate masked condition determiners.
+
+```{r}
+#| label: fig-corpusgenrate
+#| fig-cap: "Gender proportion of participants"
+
+
+finacorpusdata |>
+  filter(det_gender == "F"| det_gender =="M", !is.na(cognate_status)) |>
+  group_by(det_gender, cognate_status) |>
+  summarize(boundaries = n(),
+            switches   = sum(switch),
+            rate       = switches / boundaries,
+            .groups = "drop") |> # rate of switch between f/m det and following nouns
+  ggplot(aes(x = det_gender, y = rate)) +
+  geom_col(fill = "darkgreen") +
+  facet_grid(~cognate_status) +
+  coord_cartesian(ylim = c(0,1)) + 
+  theme_linedraw() +
+  labs(title = "rate of switch by determiner gender")
+
+#noun gender
+finacorpusdata |>
+  filter(det_gender == "F"| det_gender =="M",!is.na(cognate_status)) |>
+  group_by(noun_gender, cognate_status) |>
+  summarize(boundaries = n(),
+            switches   = sum(switch),
+            rate       = switches / boundaries,
+            .groups = "drop") |># rate of switch between f/m det and following nouns
+  filter(noun_gender == "F"|noun_gender == "M") |>
+  ggplot(aes(x = noun_gender, y = rate)) +
+  geom_col(fill = "#5D3A9B") +
+  facet_grid(~cognate_status) +
+  coord_cartesian(ylim = c(0,1)) +
+  theme_linedraw() +
+  labs(title = "rate of switch by noun gender")
+```
+
+The corpus data shows a preference for masculine determiners over switches at feminine determiners when the following word is either a cognate or non-cognate. The rate of the switch was similar for cognate and non-cognate nouns regardless of gender. 
+
+# Modeling
+
+Finally, the eye-tracking data was modeled with a linear mixed-effects model, or LMM. An LMM was chosen to account for the variability across participants and trials as random effects and cognate status, gender, masked, and code-switch conditions as fixed effects. Word length and frequency were treated as covariates since prior exploration shows a general positive trend between word length and dwell time. Initial model plots revealed a skew of the data, log-transformed dwell time returned a normal shape. Least-squares means were used to compute the pairwise switch effect across the 8 conditions. The least-squares means use the Kenward-Roger approximation to estimate degrees of freedom.
+
+```{r}
+#| label: fig-lmer
+#| eval: false
+
+exp_model <- finaletdata |>
+  group_by(Subjn, trial) |>
+  filter(any(Article ==1), any(Target == 1)) |>   # both regions read
+  ungroup() |>
+  filter(Target == 1, IA_FIRST_RUN_DWELL_TIME >= 80) |>
+  mutate(across(c(code_switch, cognate_status, gender, Masked), factor),
+         word_length = if_else(code_switch == "S", EngSw_Length, SpanT_Length),
+         word_logF   = if_else(code_switch == "S", EngSw_logF, SpanT_logF),
+         logdwell = log(IA_FIRST_RUN_DWELL_TIME),
+         invdwell = -1000 / IA_FIRST_RUN_DWELL_TIME) |>
+  drop_na(cs_habit, word_length, word_logF)
+
+
+expm <- lmer(logdwell ~ code_switch * cognate_status * gender * Masked +
+               code_switch * scale(cs_habit) +
+               scale(word_length) + scale(word_logF) +
+               (1 | Subjn) + (1 | trial), data = exp_model)
+
+summary(expm)
+
+cond_3 <- emmeans(expm, pairwise ~ code_switch | cognate_status * gender * Masked,
+)$contrasts
+summary(cond_3, by = NULL, adjust = "holm")
+```
+
+# Discussion
+
+The least-squares means reveal that all 16 groups show non-significance. Non-masked masculine cognate nouns were the closest to significance (P = 0.0506). The corpus reflects a clear preference for masculine determiners over feminine across cognate conditions and a minimal preference for masculine nouns in cognate conditions. Eye-tracking statistical analysis fails to capture the natural language patterns in experimental design, as dwell time is marginally dissimilar across feminine and masculine grammatical gender. Low rates of feminine determiner use in code-switching did not reflect  significantly higher dwell times signaling more effortful processing costs. This could be a difference marked in language processing versus language production. Bilingual use control can be proactive or reactive, meaning that conflict is resolved in anticipation or as it arises. If proactive control works to prevent interference, the decision to use masculine determiner is taken before it is produced in production. If the interference has already happened such as in processing a switch, reactive control works to reassess the discontent.
+
+## Limitations
+
+Code-switching, regardless of self-identified habits of speakers, is a subset of the larger conversation. When the data is filtered to focus on the unit of determiner and noun, it further subsets an already small portion of observations. While rate is useful to visualize disproportionate counts, it maintains a limit below 0.5. Different ranges of age groups also complicate the comparison when younger groups may represent different speech patterns.
+
+# Ethical Considerations
+
+This project deals with two different data sources that present different ethical components. The eye-tracking data comes from human subject data used from previous unpublished research work from Professor Megan Zirnstein at Pomona College across multiple regions, which includes the United States and Canada. While IRB approval was gained to conduct this research, the current data analysis is an extension that requires no board review due to the already anonymized nature of the data and a further aggregated form of reporting results minimizing any possible re-identification of participants. The human subject data was never uploaded to a public repository and was always maintained locally or moved through private data sharing exports. Similarly, the Bangor Miami Corpus (2014) comes from voluntary collection of conversations from participants that were gathered through advertisement or word-of-mouth. The participant had complete control of the conversation selected to be recorded, and any other recorded speaker was retroactively asked for consent once the recordings were submitted for review; if they did not provide consent, their audio was removed from the file, and no transcript was created. In the list of speakers within the conversation, the unidentified speaker is labeled as OSE. All other participants were provided a pseudonym. While the principal body of the data is made for public access, modifications made to the data during the data cleaning process incorporate new information derived from using R packages to provide new information about the text. Such manipulations included a translation from English to Spanish to determine the grammatical gender of words with the package “polyglotr”, which calls a function to translate strings through Google Translate. This method avoids using a Google API, but it maintains utilization of Google services. For the data, it means that the public corpus is subject to Google licensing agreements for improvement through individual word entries.
+
+The second component under ethical consideration is reproducibility. Open access in Cognitive Science is often seen in stimuli and task sharing; data to specific participant trials is often more restrictive. This data has not been precurated to be accessible to the public. While direct access to the human subject data is not possible, the Bangor Miami Corpus (2014) is publicly downloadable through a dedicated website, BangorTalk, in three formats.
+
+# References 
+
+::: {#refs}
+:::
+
+# Appendix 
+
+| Variable | Type | Description | Source |
+|:------------|:------------|:--------------------------------|:------------|
+| word_id | Numeric | Word identifier within an audio file; restarts at 1 in each file | Original |
+| utterance_id | Numeric | Identifier of the utterance; repeats for every word in it | Original |
+| location | Numeric | Position of the word within the utterance | Original |
+| surface | String | Word as transcribed | Original |
+| auto | String | Automatic gloss: the word plus morphosyntactic information | Original |
+| speaker | String | Participant pseudonym; OSE rows are removed | Original |
+| langid | Categorical | Language of the word: English, Spanish, both or neither | Original |
+| filename | String | Source file | Original |
+| gloss | String | Gloss information taken from auto | Derived |
+| morph | String | Morphological subset of auto | Derived |
+| global_word_id | Numeric | Unique word identifier across all files | Derived |
+| pos | Categorical | Part of speech, extracted by regular expression | Derived |
+| gender | Categorical | Grammatical gender extracted from auto | Derived |
+| det_gender | Categorical | Grammatical gender of the determiner | Derived |
+| number | Categorical | Grammatical number (singular or plural) | Derived |
+| next_word | String | Surface form of the word after the determiner | Derived |
+| next_lang | Categorical | Language of the next word | Derived |
+| next_pos | Categorical | Part of speech of the next word | Derived |
+| switch | Binary | 1 if langid and next_lang differ, otherwise 0 | Derived |
+| spatrans | String | Spanish translation of the noun | Derived |
+| engtrans | String | English translation extracted from auto | Derived |
+| word_engtrans | String | English translation of the following noun | Derived |
+| word_gender | Categorical | Grammatical gender of the target noun from auto gloss | Derived |
+| gender_word\* | Categorical | Grammatical gender of the target noun; possible duplicate of word_gender | Derived |
+| sim_lv | Numeric | Levenshtein-based similarity of spatrans and the English | Derived |
+| cognate_status | Categorical | Cognate if sim_lv is above 0.6, otherwise non-cognate\* | Derived |
+| spa_length | Numeric | Number of characters in the Spanish word | Derived |
+| eng_length | Numeric | Number of characters in the English word | Derived |
+| feats | String | Morphological features returned by udpipe | Derived |
+| ud_gender | Categorical | Grammatical gender taken from the udpipe features | Derived |
+| noun_gender | Categorical | Final gender assigned to the noun combining ud_gender and word_gender | Derived |
+| cs_habit | Categorical | Speaker's code-switching habit group | Derived |
