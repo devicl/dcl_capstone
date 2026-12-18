@@ -19,6 +19,7 @@ library(rvest)
 library(stringi)
 library(performance)
 library(emmeans)
+library(pbkrtest)
 # herring1_cgwords <-read.delim("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/miami/herring1_cgwords.tsv")
 
 corpus_quest <-readxl::read_excel("C:/Users/mc15p/OneDrive/Documents/R Projects/dcl_capstone/Questionnaire_data_Miami.xls", skip = 1)
@@ -67,7 +68,7 @@ fillers <- c("oh", "er", "uh", "um","huh", "ah", "uhuh", "uhhuh", "ay", "mmhm")
 clean_data <- all_data |>
   select(-source_file, -fix, -eng, -com, -clause, -clauseno) |>
   mutate(surface = str_to_lower(surface)) |>
-  filter(langid != "", langid != "999", !surface %in% fillers) |>
+  filter(langid != "", langid != "999", !surface %in% fillers, speaker != "OSE") |>
   mutate(
     global_word_id = row_number(),
     morph = str_extract(auto, "(?<=\\.).*"),
@@ -214,7 +215,7 @@ boundaries |>
 
 The leading question:
 
-## Do the gender patters in spontaneous Spanish-English switching correspond to processing costs when bilinguals read switches?
+## Do the gender patterns in spontaneous Spanish-English switching correspond to processing costs when bilinguals read switches?
 
 ### Grammatical Gender Comparison
 
@@ -247,7 +248,8 @@ ggplot(aes(x = det_gender, y = rate)) +
   geom_col(fill = "darkgreen") +
   facet_grid(~cognate_status) +
   coord_cartesian(ylim = c(0,1)) + 
-  theme_linedraw()
+  theme_linedraw() +
+  labs(title = "rate of switch by determiner gender")
 
 #noun gender
 translateb |>
@@ -262,7 +264,8 @@ translateb |>
   geom_col(fill = "#5D3A9B") +
   facet_grid(~cognate_status) +
   coord_cartesian(ylim = c(0,1)) +
-  theme_linedraw()
+  theme_linedraw() +
+  labs(title = "rate of switch by noun gender")
 
 #det-noun matching
 translateb |>
@@ -298,6 +301,11 @@ et_data_clean <- et_data |>
   filter(IA_SKIP == 0, IA_LEGAL == 1) |>
   mutate(IA_FIRST_RUN_DWELL_TIME = as.numeric(IA_FIRST_RUN_DWELL_TIME)) |>
   rename(Subjn = `Subj No`)
+
+et_data_clean |>
+  filter(Target ==1) |>
+  summarize(n = n())
+
 ```
 
 ```{r}
@@ -350,7 +358,8 @@ ggplot(det_time, aes(x = code_switch, y = group_mean, fill = Masked)) +
   facet_grid(cognate_status ~ gender) +
   scale_fill_manual( values = c("Y" = "#D81B60", "N" = "#1E88E5")) +
   coord_cartesian(ylim = c(220,380)) + theme_linedraw() + 
-  labs(x = "Code Switch", y = "Reading Time(ms)")
+  labs(title = "Target Article Dwell Time by Cognate, Gender, and Masked Condition",
+         x = "Code Switch", y = "Reading Time(ms)")
 
 ```
 
@@ -368,13 +377,15 @@ Goals:
 
 In this section, the corpus is used as a validation of the stimuli created for the experimental cognitive science research. Since the stimuli is created for testable purposes, sometimes it can sound very detached from naturally occurring patterns. The Cognitive Science study tried to create close to natural sentence stimuli with a pre-selected code-switch. A major component of language stimuli is frequency and length as both can affect reading times, with low-frequency and longer words causing variation in interpreting the results because of an added confounding variable, therefore do these characteristics match in frequency and length to reflect properly curated stimuli?
 
-```{r stimulicomp}
+```{r stimulicomp, warning = FALSE}
 #standardize all words to lower
 eng_subtlex<- eng_subtlex |>
   mutate(word_engtrans = str_to_lower(Word))
 
 corpus_freq_join <-translateb |>
   left_join(eng_subtlex, by = "word_engtrans", relationship = "many-to-one")
+
+write_csv(corpus_freq_join, "finacorpusdata.csv")
 
 CS_Parafovea_norming <-rename(CS_Parafovea_norming, "trial" = "Trial")
 
@@ -416,7 +427,10 @@ exp_first_join |>
   summarise(avg = mean(IA_FIRST_RUN_DWELL_TIME), 
             .groups = "drop_last") |>
   ggplot(aes(x = EngSw_Length, y = avg)) +
-  geom_point()
+  geom_point() +
+  labs(title = "dwell time vs noun length", 
+       x = "Length(eng)", 
+       y = "avg dwell time (ms)")
 
 
 
@@ -446,7 +460,7 @@ Goals:
 
 This section explores the additional datasets that provide information on participants. While considering individual differences such as age, habits of code-switching, or other variable outside of experimental control can reveal statistical relations concerning that group with the variable of interest, it also poses ethical concerns of making a participant re-identifiable in data processing.
 
-```{r speakervisualizations}
+```{r speakervisualizations,warning = FALSE}
 
 #differnt sub dataset - Participant Data
 
@@ -478,42 +492,32 @@ exp_subjects |>
   coord_polar(theta = "y") +
   labs(title = "Study Participants' Gender")
 
+write_csv(exp_subjects, "finalexp.csv")
 hist(as.numeric(corpus_quest$Age))
 hist(as.numeric(exp_subjects$Age))
 
+people <- bind_rows(
+  corpus_quest |> transmute(source = "Corpus", age = as.numeric(Age), sex = Sex),
+  exp_subjects |> transmute(source = "Experiment", age = as.numeric(Age), sex = Gender))
+
+ggplot(drop_na(people, sex), aes(source, fill = sex))+ geom_bar(position = "fill") + 
+  labs(y = "Proportion")
+
+ggplot(people, aes(source, age)) + 
+  geom_boxplot()
 ```
 
-```{r speaker variables}
-#habits of corpus
-
-# corpus_speaker <- data.frame(
-#   speaker = c("CHL", "LAU", "OSE", "MIG", "TOM","ASH", "JAC", "MEG", "NOA", "JES", "NIC", "RIC", "SEB", "MEL", "OSA", "OSB", "ROB", "CLA", "LUK", "PAI", "SAR", "CAL", "GRA", "MIG", "TIM", "LEAH", "OSE", "VAN", "CON", "GAB", "BRA", "EVN", "ABE", "IAN" ),
-#   age = 
-#   sex =
-# corpus_quest |>
-#   mutate()
+```{r speaker variables, warning=FALSE}
 
 
 cor(corpus_quest$`I keep langs separate`, corpus_quest$`Langs should be sep`,method = "spearman")
-
-# translateb |>
-#   group_by(speaker) |>
-#   summarise(rate = mean(switch), n = n()) |>
-#   inner_join(corpus_quest, by = "ID") |>
-#   mutate(cs_habit = 6 - (`I keep langs separate` + `Langs should be sep`) / 2) |>
-#   ggplot(aes(cs_habit, rate, size = n)) +
-#   geom_point()
-
-# test <- corpus_quest |>
-#   mutate(
-#     cs_act = 6-`I keep langs separate`,
-#     cs_feel = 6-`Langs should be sep`,
-#     cs_habit = rowMeans(cbind(cs_act, cs_feel)))
 
 
 
 #habits of experimental
 exp_second_join <- left_join(exp_first_join, exp_subjects, by = "Subjn", relationship = "many-to-one")
+  
+# write_csv(exp_second_join, "finaletdata.csv") #replicability
 
 #plot speaker CS rating and fixation time
 habit_data <- exp_second_join |>
@@ -543,7 +547,7 @@ This section applies mixed-effects models to
 check_data<- et_data_clean |>
   filter(IA_FIRST_RUN_DWELL_TIME >= 80) |>
   mutate(logdwell = log(IA_FIRST_RUN_DWELL_TIME))
-
+#deciding how to treat the data
 ggplot(check_data, aes(IA_FIRST_RUN_DWELL_TIME)) +
   geom_histogram(bins = 100)
 ggplot(check_data, aes(logdwell)) +
@@ -551,27 +555,67 @@ ggplot(check_data, aes(logdwell)) +
 
 qqnorm(log(et_data_clean$IA_FIRST_RUN_DWELL_TIME)) #regular data qqnorm
 
+#trimming, prep
+# exp_model <- exp_second_join |>
+#   group_by(Subjn, trial) |>
+#   filter(IA_SKIP == 0, IA_LEGAL == 1) |>   # both regions read
+#   ungroup() |>
+#   filter(Target == 1, IA_FIRST_RUN_DWELL_TIME >= 80) |>
+#   mutate(across(c(code_switch, cognate_status, gender, Masked), factor),
+#          word_length = if_else(code_switch == "S", EngSw_Length, SpanT_Length),
+#          word_logF   = if_else(code_switch == "S", EngSw_logF, SpanT_logF),
+#          logdwell = log(IA_FIRST_RUN_DWELL_TIME),
+#          invdwell = -1000 / IA_FIRST_RUN_DWELL_TIME) |>
+#   drop_na(cs_habit, word_length, word_logF)
+# 
+# ggplot(exp_model, aes(logdwell)) + geom_histogram(bins = 100)
+
+exp_model2 <- exp_second_join |>
+  group_by(Subjn, trial) |>
+  filter(any(Article ==1), any(Target == 1)) |>   # both regions read
+  ungroup() |>
+  filter(Article ==1, IA_FIRST_RUN_DWELL_TIME >= 80) |>
+  mutate(across(c(code_switch, cognate_status, gender, Masked), factor),
+         word_length = if_else(code_switch == "S", EngSw_Length, SpanT_Length),
+         word_logF   = if_else(code_switch == "S", EngSw_logF, SpanT_logF),
+         logdwell = log(IA_FIRST_RUN_DWELL_TIME),
+         invdwell = -1000 / IA_FIRST_RUN_DWELL_TIME) |>
+  drop_na(cs_habit, word_length, word_logF)
+
+
+expm2 <- lmer(logdwell ~ code_switch * cognate_status * gender * Masked +
+               code_switch * scale(cs_habit) +
+               scale(word_length) + scale(word_logF) +
+               (1 | Subjn) + (1 | trial), data = exp_model2)
+
+summary(expm2)
+
 exp_model <- exp_second_join |>
   group_by(Subjn, trial) |>
-  filter(any(Article == 1), any(Target == 1)) |>   # both regions read
+  filter(any(Article ==1), any(Target == 1)) |>   # both regions read
   ungroup() |>
   filter(Target == 1, IA_FIRST_RUN_DWELL_TIME >= 80) |>
-  drop_na(cs_habit, EngSw_Length, EngSw_logF) |>
   mutate(across(c(code_switch, cognate_status, gender, Masked), factor),
+         word_length = if_else(code_switch == "S", EngSw_Length, SpanT_Length),
+         word_logF   = if_else(code_switch == "S", EngSw_logF, SpanT_logF),
          logdwell = log(IA_FIRST_RUN_DWELL_TIME),
-         invdwell = -1000 / IA_FIRST_RUN_DWELL_TIME)
+         invdwell = -1000 / IA_FIRST_RUN_DWELL_TIME) |>
+  drop_na(cs_habit, word_length, word_logF)
 
 ggplot(exp_model, aes(logdwell)) + geom_histogram(bins = 100)
-
 #Modeling
 
 expm <- lmer(logdwell ~ code_switch * cognate_status * gender * Masked +
                  code_switch * scale(cs_habit) +
-                 scale(EngSw_Length) + scale(EngSw_logF) +
+                 scale(word_length) + scale(word_logF) +
                  (1 | Subjn) + (1 | trial), data = exp_model)
 
 summary(expm)
 check_model(expm, check = c("qq", "linearity", "homogeneity"))
+
+cond_3 <- emmeans(expm, pairwise ~ code_switch | cognate_status * gender * Masked,
+                    )$contrasts
+summary(cond_3, by = NULL, adjust = "holm")
 
 ################
 m_corpus <- glmer(
@@ -586,8 +630,11 @@ translateb |>
   group_by(noun_gender) |>
   mutate(prop = n / sum(n))
 
+
 ```
 
 ## Ethics
 
-Data Availability and Accessibility, Impact, and Privacy discussed in paper report of the data. Found in the GitHub repository.
+This research follows the TalkBank Code of Ethics and all related professional ethics standards. This project deals with two different data sources that present different ethical components. The eye-tracking data comes from human subject data used from previous unpublished research work from Professor Megan Zirnstein at Pomona College across multiple regions, which includes the United States and Canada. While IRB approval was gained to conduct this research, the current data analysis is an extension that requires no board review due to the already anonymized nature of the data and a further aggregated form of reporting results minimizing any possible re-identification of participants. The human subject data was never uploaded to a public repository and was always maintained locally or moved through private data sharing exports. Similarly, the Bangor Miami Corpus () comes from voluntary collection of conversations from participants that were gathered through advertisement or word-of-mouth. The participant had complete control of the conversation selected to be recorded, and any other recorded speaker was retroactively asked for consent once the recordings were submitted for review; if they did not provide consent, their audio was removed from the file, and no transcript was created. In the list of speakers within the conversation, the unidentified speaker is labeled as OSE. All other participants were provided a pseudonym. While the principal body of the data is made for public access, modifications made to the data during the data cleaning process incorporate new information derived from using R packages to provide new information about the text. Such manipulations included a translation from English to Spanish to determine the grammatical gender of words with the package “polyglotr”, which calls a function to translate strings through Google Translate. This method avoids using a Google API, but it maintains utilization of Google services. For the data, it means that the public corpus is subject to Google licensing agreements for improvement through individual word entries.
+
+The second component under ethical consideration is reproducibility. Open access in Cognitive Science is often seen in stimuli and task sharing; data to specific participant trials is often more restrictive. This data has not been precurated to be accessible to the public. While direct access to the human subject data is not possible, the Bangor Miami Corpus () is publicly downloadable through a dedicated website, BangorTalk, in three formThis project deals with two different data sources that present different ethical components. The eye-tracking data comes from human subject data used from previous unpublished research work from Professor Megan Zirnstein at Pomona College across multiple regions, which includes the United States and Canada. While IRB approval was gained to conduct this research, the current data analysis is an extension that requires no board review due to the already anonymized nature of the data and a further aggregated form of reporting results minimizing any possible re-identification of participants. The human subject data was never uploaded to a public repository and was always maintained locally or moved through private data sharing exports. Similarly, the Bangor Miami Corpus () comes from voluntary collection of conversations from participants that were gathered through advertisement or word-of-mouth. The participant had complete control of the conversation selected to be recorded, and any other recorded speaker was retroactively asked for consent once the recordings were submitted for review; if they did not provide consent, their audio was removed from the file, and no transcript was created. In the list of speakers within the conversation, the unidentified speaker is labeled as OSE. All other participants were provided a pseudonym. While the principal body of the data is made for public access, modifications made to the data during the data cleaning process incorporate new information derived from using R packages to provide new information about the text. Such manipulations included a translation from English to Spanish to determine the grammatical gender of words with the package “polyglotr”, which calls a function to translate strings through Google Translate. This method avoids using a Google API, but it maintains utilization of Google services. For the data, it means that the public corpus is subject to Google licensing agreements for improvement through individual word entries. The second component under ethical consideration is reproducibility. Open access in Cognitive Science is often seen in stimuli and task sharing; data to specific participant trials is often more restrictive. This data has not been precurated to be accessible to the public. While direct access to the human subject data is not possible, the Bangor Miami Corpus () is publicly downloadable through a dedicated website, BangorTalk, in three formats.ats. 
